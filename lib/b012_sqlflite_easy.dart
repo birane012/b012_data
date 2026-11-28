@@ -1,3 +1,9 @@
+/// Objects persisted in SQLite without writing SQL: [DataAccess] creates the
+/// table of each entity class and every CRUD statement, on Android, iOS,
+/// Linux, macOS, Windows and in a browser. Also: transactions, migrations,
+/// bound values, optional encryption. See the package README.
+library;
+
 import 'dart:async';
 import 'dart:math';
 
@@ -16,6 +22,9 @@ import 'src/schema.dart';
 import 'src/sql.dart';
 
 export 'src/column_type.dart';
+
+/// Whether the code runs in a browser (as Flutter's `kIsWeb`).
+const bool _kIsWeb = bool.fromEnvironment('dart.library.js_interop');
 
 /// Receives every error that a method turns into `false`, `null` or `[]`
 /// outside strict mode.
@@ -39,9 +48,6 @@ typedef B012ErrorHandler = void Function(Object error, StackTrace stack);
 /// the values in `whereArgs` instead.
 ///
 /// See the package README for a complete usage example.
-/// Whether the code runs in a browser (as Flutter's `kIsWeb`).
-const bool _kIsWeb = bool.fromEnvironment('dart.library.js_interop');
-
 class DataAccess {
   DataAccess._internal() {
     EncryptionHooks.fileKey = _fileKey;
@@ -379,7 +385,10 @@ class DataAccess {
   /// * Otherwise it is created, opened and becomes the current database.
   ///
   /// The name (with the `.db` suffix appended if missing) is persisted to disk
-  /// so that subsequent calls to [db] return the same database.
+  /// so that subsequent calls to [db] return the same database. When the
+  /// opening fails (a failing migration, a wrong key), the error is thrown
+  /// and the following accesses fail the same way: call [closeDB] before
+  /// trying again.
   Future<void> changeDB(String? newDBName) async {
     if (newDBName == null || newDBName.isEmpty) {
       b012Trace('changeDB called with a null or empty name.');
@@ -656,14 +665,26 @@ class DataAccess {
   /// expression). Useful for querying non-entity tables such as
   /// `sqlite_master` or to run joined queries with table aliases.
   ///
+  /// [columnName] is also the key read in each row, so give a plain column
+  /// name: SQLite names the result of `c.title` `title`, which `'c.title'`
+  /// would not find. For a column whose name is not unique in a join, use
+  /// [getSommeColumnsWithTableName] with an alias (`c.name AS customName`).
+  ///
   /// Example:
   /// ```dart
-  /// final names = await DataAccess.instance
+  /// final tables = await DataAccess.instance
   ///     .getAColumnFromWithTableName<String>(
-  ///       'c.name',
-  ///       'Custom c, Profile p',
-  ///       afterWhere: 'c.profile = p.id AND p.name = ?',
-  ///       whereArgs: ['faithful'],
+  ///       'name',
+  ///       'sqlite_master',
+  ///       afterWhere: 'type = ?',
+  ///       whereArgs: ['table'],
+  ///     );
+  /// final titles = await DataAccess.instance
+  ///     .getAColumnFromWithTableName<String>(
+  ///       'title',
+  ///       'Book b JOIN Author a ON a.id = b.author',
+  ///       afterWhere: 'a.name = ?',
+  ///       whereArgs: ['Mariama Ba'],
   ///     );
   /// ```
   Future<List<T>> getAColumnFromWithTableName<T>(
@@ -934,7 +955,10 @@ class DataAccess {
     });
   }
 
-  /// Updates every column of an entity instance except the primary key.
+  /// Updates every column of [newObject] (each key of its `toMap()`), the
+  /// primary key included, in the rows matching [whereColumns] / [values]:
+  /// give [newObject] the key of the row it replaces, otherwise the key is
+  /// changed too (set to NULL when the object has none).
   ///
   /// Example:
   /// ```dart

@@ -1,4 +1,4 @@
-import 'dart:io' show File;
+import 'dart:io' if (dart.library.js_interop) 'io_stub.dart' show File;
 import 'dart:typed_data';
 
 /// Where `DiscData` keeps its files: the file system on native platforms,

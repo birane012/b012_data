@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show File;
+import 'dart:io' if (dart.library.js_interop) '../io_stub.dart' show File;
 import 'dart:js_interop';
 import 'dart:typed_data';
 

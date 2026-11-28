@@ -24,7 +24,8 @@ class DartBackend implements Backend {
 
   Future<DatabaseFactory>? _encrypting;
 
-  Future<DatabaseFactory> _encryptingFactory() => _encrypting ??= () async {
+  Future<DatabaseFactory> _encryptingFactory() => _encrypting ??=
+      () async {
         final Database probe = await databaseFactoryFfi.openDatabase(
           inMemoryDatabasePath,
           options: OpenDatabaseOptions(singleInstance: false),

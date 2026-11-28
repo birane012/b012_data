@@ -11,4 +11,6 @@
 library;
 
 export 'b012_sqlflite_easy.dart';
-export 'src/dart/dart_locations.dart' show setDatabasesDirectory, databasesDirectory;
+export 'src/dart/dart_locations.dart'
+    if (dart.library.js_interop) 'src/dart/browser_locations.dart'
+    show setDatabasesDirectory, databasesDirectory;

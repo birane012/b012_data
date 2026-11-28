@@ -1,6 +1,13 @@
+/// Files saved by name or at a path with [DiscData]: text, base64 or bytes,
+/// written all at once, encrypted along with the database when it is, kept
+/// in IndexedDB in a browser. See the package README.
+library;
+
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show File, FileSystemException;
+import 'dart:io'
+    if (dart.library.js_interop) 'src/io_stub.dart'
+    show File, FileSystemException;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';

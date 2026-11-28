@@ -245,7 +245,7 @@ Future<void> runSqliteDemo() async {
   );
   debugPrint('Total rows: $total, male rows: $males\n');
 
-  // Attention: The following instruction drops every table in the sqlf_easy.db database (tables stay, rows are removed).
+  // Attention: The following instruction removes every row of every table of the current database (the tables themselves stay).
   // await DataAccess.instance.cleanAllTablesData();
 }
 ```
@@ -265,6 +265,12 @@ Future<void> runSqliteDemo() async {
    using `mapToUse(entity.toMap())`. Call `mapToUse(entity.toMap(), forDB: false)`
    yourself when you want a plain Dart map (e.g. for JSON serialization or
    display) instead of an SQLite-ready one.
+4. `insertObjet` writes every column of `toMap()`, a `null` one included, so
+   the `defaults` of an entity apply only to rows inserted by your own SQL
+   without that column, and to the existing rows when `autoAddColumns` adds
+   the column. A `notNulls` column must therefore have a value.
+5. `updateWholeObject` writes every column of the object, its primary key
+   included: give the object the key of the row it replaces.
 
 ---
 
@@ -276,7 +282,7 @@ Future<void> runSqliteDemo() async {
 //
 // Walk-through of `DiscData.instance`: read, write, append, check, delete
 // and load binary files as text, Base64, raw bytes or Flutter `Image`
-// wimageIDgets (images, audio, vimageIDeo, any blob). The example also shows how
+// widgets (images, audio, video, any blob). The example also shows how
 // `getEntityFileOnDisc` resolves a file name stored in an SQLite column
 // back to raw bytes, so you can keep metadata in the database and the
 // actual payload on disk.
@@ -327,7 +333,7 @@ class Images {
     dateLastUpdate = dateTime(json['dateLastUpdate'] as String?);
   }
 
-  // 6. Required: instance-simageIDe fromMap used by the generic getters.
+  // 6. Required: instance-side fromMap used by the generic getters.
   Images fromMap(Map<String, Object?> json) => Images.fromMap(json);
 }
 
@@ -399,13 +405,13 @@ Future<void> runDiscDemo() async {
 
   // Read as raw bytes (Uint8List) —
   // use this for any binary payload:
-  // images, audio clips, vimageIDeo chunks, PDFs, etc.
+  // images, audio clips, video chunks, PDFs, etc.
   final Uint8List? asBytes = await DiscData.instance.readFileAsBytes(
     fileName: 'testImage.png',
   );
   debugPrint('testImage.png Bytes length: ${asBytes?.length ?? 0}\n');
 
-  // Read an image file straight into a Flutter `Image` wimageIDget.
+  // Read an image file straight into a Flutter `Image` widget.
   final Image? asImage = await DiscData.instance.getImageFromDisc(
     imageName: 'testImage.png',
   );
@@ -413,15 +419,63 @@ Future<void> runDiscDemo() async {
 
   // -------- DATABASE-BACKED FILE RESOLUTION --------
   // Given a table `Images` with a column `imageName` that holds a file
-  // name on disk, fetch the raw bytes of the row where `imageimageID = 1`.
+  // name on disk, fetch the raw bytes of the row where `imageID = 'img0001'`.
   // Perfect pattern for user-uploaded media: keep metadata in SQLite,
   // keep the binary blob on disk, resolve one from the other with a
   // single call.
   final Uint8List? entityBytes = await DiscData.instance
       .getEntityFileOnDisc<Uint8List, Images>(
-          'imageName', 'imageimageID', 'img0001');
+          'imageName', 'imageID', 'img0001');
   debugPrint('Image img0001 Entity file bytes: ${entityBytes?.length ?? 0}');
 }
+```
+
+---
+
+## What's new in 2.1.0+1
+
+Nothing to change in an application: 2.1.0+1 adds an entry point and fixes.
+
+### Without Flutter
+
+`package:b012_data/b012_data_dart.dart` gives the same `DataAccess` API to
+command-line tools, servers and plain Dart tests:
+
+```dart
+import 'package:b012_data/b012_data_dart.dart';
+
+Future<void> main() async {
+  setDatabasesDirectory('/var/lib/my_tool'); // the current directory by default
+  DataAccess.instance.registerEntity<Task>('task');
+  await DataAccess.instance.insertObjet(Task(null, 'Call the bank', false));
+  print(await DataAccess.instance.countElementsOf<Task>());
+}
+```
+
+* The engine is `sqflite_common_ffi` over the SQLite bundled by
+  `package:sqlite3`; encryption follows the same rules as in an application
+  (the same `hooks:` lines in the program's `pubspec.yaml`).
+* Run it with the `dart` command of a Flutter SDK: the package depends on
+  Flutter (for `DiscData`), so a standalone Dart SDK cannot resolve it.
+  Nothing of Flutter is loaded at run time, and `DiscData` is not part of
+  this entry.
+* A complete program: [`example/dart_example.dart`](example/dart_example.dart)
+  (`dart run example/dart_example.dart`).
+
+### WebAssembly
+
+The libraries no longer import `dart:io` in a browser, so an application
+can be built with `flutter build web --wasm`.
+
+### Tests that end in the middle of a table creation
+
+`closeDB` now also releases the table-creation lock. A widget test that
+ended while a table was being created (its fake clock stops with it) used to
+keep that lock, and every later `createTableIfNotExists` waited forever.
+Call `closeDB()` between tests:
+
+```dart
+tearDown(() => DataAccess.instance.closeDB());
 ```
 
 ---
@@ -520,10 +574,14 @@ required.**
 ### Schema evolution and migrations
 
 ```dart
-DataAccess.instance.autoAddColumns = true; // new entity columns are added
-DataAccess.instance.migrations = {
-  2: () => DataAccess.instance.rawExecute('UPDATE person SET sex = 0 WHERE sex IS NULL'),
-  3: () async { /* ... */ },
+final DataAccess da = DataAccess.instance;
+da.autoAddColumns = true; // new entity columns are added
+da.migrations = {
+  1: () async {
+    await da.createTableIfNotExists(Person()); // a new installation has no table yet
+    await da.rawExecute('UPDATE person SET sex = 0 WHERE sex IS NULL');
+  },
+  2: () async { /* ... */ },
 };
 ```
 
@@ -531,7 +589,10 @@ With `autoAddColumns` (off by default), a column added to an entity is added
 to its table (`ALTER TABLE ... ADD COLUMN`); columns are never dropped or
 renamed. Migrations run once each when the database opens, in order, each in
 its own transaction that sets `PRAGMA user_version`; a failing step is rolled
-back and makes the opening fail. Set both before the first access.
+back and makes the opening fail. On a new installation every step runs, before
+any table exists (tables are created on first use): a step creates the table
+it changes (`createTableIfNotExists`) or checks it first
+(`checkIfEntityTableExists`). Set both before the first access.
 
 ### Queries
 
@@ -672,6 +733,9 @@ runnable files so each API can be explored in isolation:
 * [`example/whats_new_example.dart`](example/whats_new_example.dart) — the
   2.1 additions: registration, bound values, transactions, queries, replace.
   Run it alone with `flutter run -t example/whats_new_example.dart`.
+* [`example/dart_example.dart`](example/dart_example.dart) — the same
+  `DataAccess` API without Flutter (2.1.0+1): a small to-do list on the command
+  line. Run it with `dart run example/dart_example.dart`.
 * [`example/main.dart`](example/main.dart) — Entry point that runs the
   demos in sequence.
 

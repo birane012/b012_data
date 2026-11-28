@@ -3,7 +3,7 @@
 //
 // Walk-through of `DiscData.instance`: read, write, append, check, delete
 // and load binary files as text, Base64, raw bytes or Flutter `Image`
-// wimageIDgets (images, audio, vimageIDeo, any blob). The example also shows how
+// widgets (images, audio, video, any blob). The example also shows how
 // `getEntityFileOnDisc` resolves a file name stored in an SQLite column
 // back to raw bytes, so you can keep metadata in the database and the
 // actual payload on disk.
@@ -57,7 +57,7 @@ class Images {
     dateLastUpdate = dateTime(json['dateLastUpdate'] as String?);
   }
 
-  // 6. Required: instance-simageIDe fromMap used by the generic getters.
+  // 6. Required: instance-side fromMap used by the generic getters.
   Images fromMap(Map<String, Object?> json) => Images.fromMap(json);
 }
 
@@ -127,13 +127,13 @@ Future<void> runDiscDemo() async {
 
   // Read as raw bytes (Uint8List) —
   // use this for any binary payload:
-  // images, audio clips, vimageIDeo chunks, PDFs, etc.
+  // images, audio clips, video chunks, PDFs, etc.
   final Uint8List? asBytes = await DiscData.instance.readFileAsBytes(
     fileName: 'testImage.png',
   );
   debugPrint('testImage.png Bytes length: ${asBytes?.length ?? 0}\n');
 
-  // Read an image file straight into a Flutter `Image` wimageIDget.
+  // Read an image file straight into a Flutter `Image` widget.
   final Image? asImage = await DiscData.instance.getImageFromDisc(
     imageName: 'testImage.png',
   );
@@ -141,14 +141,14 @@ Future<void> runDiscDemo() async {
 
   // -------- DATABASE-BACKED FILE RESOLUTION --------
   // Given a table `Images` with a column `imageName` that holds a file
-  // name on disk, fetch the raw bytes of the row where `imageimageID = 1`.
+  // name on disk, fetch the raw bytes of the row where `imageID = 'img0001'`.
   // Perfect pattern for user-uploaded media: keep metadata in SQLite,
   // keep the binary blob on disk, resolve one from the other with a
   // single call.
   final Uint8List? entityBytes = await DiscData.instance
       .getEntityFileOnDisc<Uint8List, Images>(
         'imageName',
-        'imageimageID',
+        'imageID',
         'img0001',
       );
   debugPrint('Image img0001 Entity file bytes: ${entityBytes?.length ?? 0}');

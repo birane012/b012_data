@@ -179,7 +179,7 @@ Future<void> runSqliteDemo() async {
   );
   debugPrint('Total rows: $total, male rows: $males\n');
 
-  // Attention: The following instruction drops every table in the sqlf_easy.db database (tables stay, rows are removed).
+  // Attention: The following instruction removes every row of every table of the current database (the tables themselves stay).
   // await DataAccess.instance.cleanAllTablesData();
 
   // Things to know:

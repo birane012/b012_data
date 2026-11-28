@@ -1,5 +1,11 @@
-## Unreleased
+## 2.1.0+1
 
+Nothing to change in an application.
+
+* **WebAssembly.** The libraries no longer import `dart:io` in a browser
+  (the two `dart:io` types `DiscData` names come from a stand-in there), so
+  an application can be built with `flutter build web --wasm`, and pub.dev
+  counts the package as WebAssembly-ready.
 * **`closeDB` resets the table-creation lock.** A table creation that can
   never finish (its zone was abandoned, as when a widget test ends while a
   creation waits for the database) kept the lock, and every later
@@ -11,11 +17,31 @@
   engine is `sqflite_common_ffi` over the SQLite bundled by `package:sqlite3`
   (SQLite3MultipleCiphers for encryption, same rules as in an application),
   the databases sit in the folder given to `setDatabasesDirectory` (the
-  current directory by default). `DiscData` stays Flutter-only.
+  current directory by default). Such a program runs with the `dart` command
+  of a Flutter SDK: the package depends on Flutter, so a standalone Dart SDK
+  cannot resolve it. `DiscData` stays Flutter-only. New example:
+  `example/dart_example.dart`.
   `b012_sqlflite_easy.dart` no longer imports Flutter itself: the engine and
   the two Flutter hooks (`debugPrint`, `DiscData`) are chosen by conditional
   imports, so a Flutter application sees no change. The Dart engine mirrors
   the native one's desktop path; sharing that code is left for later.
+* **Documentation.**
+  * The migrations example of the README failed on a new installation, where
+    every step runs before any table exists: it now creates its table first.
+  * The `getEntityFileOnDisc` example named a column that does not exist
+    (`imageimageID`), so it always returned `null`.
+  * The API documentation of `DataAccess` was attached to a private constant,
+    so the class had none on pub.dev.
+  * The documentation of `updateWholeObject` said the primary key was left
+    alone: it is written like every other column.
+  * The documentation of `getAColumnFromWithTableName` used `c.name`, which
+    the method cannot read.
+  * `insertObjet` writes every column, so the `defaults` of an entity do not
+    apply to its rows: the README says so now.
+  * After a failed `changeDB`, `closeDB` is needed before retrying.
+  * The two libraries have a library comment.
+  * The examples are fixed: first and last names in order, values bound
+    everywhere.
 
 ## 2.1.0
 

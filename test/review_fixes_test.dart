@@ -1,4 +1,5 @@
 // Regressions found by the final review of 2.1, pinned before their fixes.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:b012_data/b012_disc_data.dart';
@@ -223,6 +224,21 @@ void main() {
         ),
         throwsStateError,
       );
+    });
+  });
+
+  // The two tests below run in this order: the first ends a widget test (fake clock) while a table creation
+  // is still waiting for the database; the second, in real time, must still be able to create a table.
+  group('closeDB after a widget test that ended mid-creation', () {
+    testWidgets('a widget test leaves a table creation pending', (WidgetTester tester) async {
+      await tester.runAsync(() => da.createTableIfNotExists(Account()));
+      // Never awaited: the fake clock of this test stops with it, the creation never completes.
+      unawaited(da.createTableIfNotExists(Person()).catchError((Object _) {}));
+    });
+
+    test('the next database still creates its tables', () async {
+      await da.createTableIfNotExists(Account()).timeout(const Duration(seconds: 5));
+      expect(await da.checkIfTableExists('Account'), isTrue);
     });
   });
 }

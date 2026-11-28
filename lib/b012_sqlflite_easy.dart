@@ -401,11 +401,15 @@ class DataAccess {
     b012Trace('Database successfully changed to $correctedName');
   }
 
-  /// Closes the current application database (if any).
+  /// Closes the current application database (if any). The table-creation
+  /// lock is reset with it: a creation still pending belonged to the closed
+  /// database, and one that can never finish (its zone was abandoned, as when
+  /// a widget test ends mid-creation) must not block the next database.
   Future<void> closeDB() async {
     final Future<OpenedDatabase>? opening = _opening;
     _opening = null;
     _knownTables.clear();
+    _tableLock = Future<void>.value();
     _fileKeyCache = null;
     if (opening == null) return;
     try {

@@ -1,5 +1,11 @@
 ## Unreleased
 
+* **`closeDB` resets the table-creation lock.** A table creation that can
+  never finish (its zone was abandoned, as when a widget test ends while a
+  creation waits for the database) kept the lock, and every later
+  `createTableIfNotExists` waited forever, even on a new database. Closing the
+  database now releases the lock: a creation still pending belonged to the
+  closed database.
 * **Flutter-free entry.** `package:b012_data/b012_data_dart.dart` gives the same
   `DataAccess` API to servers, command-line tools and plain Dart tests: the
   engine is `sqflite_common_ffi` over the SQLite bundled by `package:sqlite3`

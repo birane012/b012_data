@@ -714,7 +714,10 @@ await DataAccess.instance.changeEncryptionKey(newKey);
 
 2.1 was tested on Windows (unit tests, real SQLite3MultipleCiphers), in
 Chrome (a check application in `tool/web_check`) and on an Android emulator.
-iOS, macOS and Linux share the same code paths but were not run.
+2.1.0+1 was also run on Linux: the unit tests, the Flutter-free entry
+(`tool/dart_check`, an encrypted database) and `tool/device_check` inside a
+real Linux application; `tool/web_check` builds with `--wasm`. iOS and macOS
+share the same code paths but were not run.
 
 ---
 

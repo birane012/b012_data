@@ -42,6 +42,9 @@ Nothing to change in an application.
   * The two libraries have a library comment.
   * The examples are fixed: first and last names in order, values bound
     everywhere.
+* **Tests.** 100 tests (Windows and Linux); `tool/device_check` checks the
+  package inside a real application (run on Linux), `tool/dart_check` the
+  Flutter-free entry (Windows and Linux).
 
 ## 2.1.0
 

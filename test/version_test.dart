@@ -160,6 +160,9 @@ void main() {
           '1.0.0-beta\n',
           '1.0\n',
           '',
+          // Un BOM (ou tout octet non ASCII) est refusé comme par la CI.
+          '﻿1.0.0\n',
+          '1.0.0é\n',
         ]) {
           final Directory d = faux(mauvais, 'version: 1.0.0\n', '## 1.0.0\n');
           expect(verifier(d), 1, reason: mauvais);

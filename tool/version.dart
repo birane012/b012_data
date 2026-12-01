@@ -50,7 +50,16 @@ String lireVersion(String racine) {
   if (!fichier.existsSync()) {
     throw const FormatException('fichier `version` introuvable à la racine');
   }
-  final String brut = fichier.readAsStringSync();
+  // Lu en octets : un BOM (ou tout octet non ASCII) est refusé, comme par les
+  // blocs bash de la CI (`readAsStringSync` retirerait le BOM sans rien dire).
+  final List<int> octets = fichier.readAsBytesSync();
+  if (octets.any((int o) => o > 0x7F)) {
+    throw const FormatException(
+      '`version` contient un octet non ASCII (BOM compris) : '
+      'X.Y.Z ou X.Y.Z+N attendu, en ASCII pur',
+    );
+  }
+  final String brut = ascii.decode(octets);
   final String texte = brut.endsWith('\r\n')
       ? brut.substring(0, brut.length - 2)
       : brut.endsWith('\n')

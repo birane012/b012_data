@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// b012_data without Flutter (2.1.0+1): a command-line program, a server or a
+// b012_data without Flutter: a command-line program, a server or a
 // plain Dart test keeps its data in SQLite with the same DataAccess API.
 //
 // Run it with the `dart` command of a Flutter SDK:

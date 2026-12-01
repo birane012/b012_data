@@ -8,6 +8,7 @@
 //
 // Seul `dart:io` est utilisé. Code de sortie : 0 tout concorde ; 1 écart,
 // cible introuvable ou fichier `version` invalide ; 2 usage.
+import 'dart:convert';
 import 'dart:io';
 
 /// Forme acceptée : X.Y.Z avec un numéro de build facultatif (+N).
@@ -19,6 +20,28 @@ final RegExp ligneVersionPubspec = RegExp(
   r'^(version:[ \t]*)(\S+)(.*)$',
   multiLine: true,
 );
+
+/// La première ligne `## titre` d'un CHANGELOG (le titre : un seul mot).
+final RegExp enteteChangelog = RegExp(r'^##[ \t]+(\S+)[ \t]*$');
+
+const List<int> _bom = <int>[0xEF, 0xBB, 0xBF];
+
+/// Un fichier texte lu sans perdre son BOM éventuel.
+class Texte {
+  Texte(this.bom, this.contenu);
+  final bool bom;
+  final String contenu;
+}
+
+Texte lireTexte(File fichier) {
+  final List<int> octets = fichier.readAsBytesSync();
+  final bool avecBom =
+      octets.length >= 3 &&
+      octets[0] == _bom[0] &&
+      octets[1] == _bom[1] &&
+      octets[2] == _bom[2];
+  return Texte(avecBom, utf8.decode(avecBom ? octets.sublist(3) : octets));
+}
 
 /// Lit `version` : une seule ligne, sans espace autour, fin de ligne (LF ou
 /// CRLF) facultative. Lève un [FormatException] sinon.
@@ -47,7 +70,7 @@ String? versionPubspec(String racine) {
   final File fichier = File('$racine/pubspec.yaml');
   if (!fichier.existsSync()) return null;
   final List<RegExpMatch> trouvees = ligneVersionPubspec
-      .allMatches(fichier.readAsStringSync())
+      .allMatches(lireTexte(fichier).contenu)
       .toList();
   return trouvees.length == 1 ? trouvees.single.group(2) : null;
 }
@@ -56,8 +79,10 @@ String? versionPubspec(String racine) {
 String? versionChangelog(String racine) {
   final File fichier = File('$racine/CHANGELOG.md');
   if (!fichier.existsSync()) return null;
-  for (final String ligne in fichier.readAsLinesSync()) {
-    final RegExpMatch? m = RegExp(r'^##[ \t]+(\S+)[ \t]*$').firstMatch(ligne);
+  for (final String ligne in const LineSplitter().convert(
+    lireTexte(fichier).contenu,
+  )) {
+    final RegExpMatch? m = enteteChangelog.firstMatch(ligne);
     if (m != null) return m.group(1);
   }
   return null;
@@ -83,19 +108,21 @@ List<String> ecarts(String racine, String version) {
   return problemes;
 }
 
-/// Recopie [version] dans pubspec.yaml sans toucher au reste du fichier.
+/// Recopie [version] dans pubspec.yaml sans toucher au reste du fichier : BOM
+/// et fins de ligne conservés, rien d'écrit si le contenu ne change pas.
 /// Faux si la ligne `version:` n'est pas trouvée exactement une fois.
 bool ecrirePubspec(String racine, String version) {
   final File fichier = File('$racine/pubspec.yaml');
   if (!fichier.existsSync()) return false;
-  final String texte = fichier.readAsStringSync();
-  if (ligneVersionPubspec.allMatches(texte).length != 1) return false;
-  fichier.writeAsStringSync(
-    texte.replaceFirstMapped(
-      ligneVersionPubspec,
-      (Match m) => '${m.group(1)}$version${m.group(3)}',
-    ),
+  final Texte lu = lireTexte(fichier);
+  if (ligneVersionPubspec.allMatches(lu.contenu).length != 1) return false;
+  final String neuf = lu.contenu.replaceFirstMapped(
+    ligneVersionPubspec,
+    (Match m) => '${m.group(1)}$version${m.group(3)}',
   );
+  if (neuf != lu.contenu) {
+    fichier.writeAsBytesSync(<int>[if (lu.bom) ..._bom, ...utf8.encode(neuf)]);
+  }
   return true;
 }
 
@@ -121,11 +148,20 @@ int executer(List<String> args) {
     stderr.writeln('version : ${e.message}');
     return 1;
   }
-  if (!verifier && !ecrirePubspec(racine, version)) {
-    stderr.writeln(
-      'pubspec.yaml : ligne `version:` introuvable (ou en double)',
-    );
-    return 1;
+  // Toutes les cibles sont contrôlées avant d'écrire quoi que ce soit : le
+  // pubspec n'est recopié que si le CHANGELOG est là et a une entrée.
+  if (!verifier) {
+    final List<String> manques = <String>[
+      if (versionPubspec(racine) == null)
+        'pubspec.yaml : ligne `version:` introuvable (ou en double)',
+      if (versionChangelog(racine) == null)
+        'CHANGELOG.md : introuvable ou sans entrée `## X.Y.Z`',
+    ];
+    if (manques.isNotEmpty) {
+      manques.forEach(stderr.writeln);
+      return 1;
+    }
+    ecrirePubspec(racine, version);
   }
   final List<String> problemes = ecarts(racine, version);
   for (final String p in problemes) {
